@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct SavedLocationsView: View {
-    @State private var locations: [SavedLocation] = loadLocations()
+    @Binding var locations: [SavedLocation]
     @State private var weather: [UUID: LocationWeather] = [:]
     @State private var showingSettings = false
     @State private var showingAddLocation = false
@@ -55,7 +55,9 @@ struct SavedLocationsView: View {
             weather[location.id] = try? await OpenMeteo.weather(for: location)
         }
     }
+
 }
+        
 
 struct LocationRow: View {
     let location: SavedLocation
@@ -115,14 +117,7 @@ private func loadLocations() -> [SavedLocation] {
         return saved
     }
     // First launch: the cities from the Figma design.
-    return [
-        SavedLocation(name: "San Francisco", region: "California, United States", latitude: 37.77, longitude: -122.42),
-        SavedLocation(name: "Fullerton", region: "California, United States", latitude: 33.87, longitude: -117.93),
-        SavedLocation(name: "Los Angeles", region: "California, United States", latitude: 34.05, longitude: -118.24),
-        SavedLocation(name: "Seattle", region: "Washington, United States", latitude: 47.61, longitude: -122.33),
-        SavedLocation(name: "New York", region: "New York, United States", latitude: 40.71, longitude: -74.01),
-        SavedLocation(name: "Tokyo", region: "Tokyo, Japan", latitude: 35.69, longitude: 139.69),
-    ]
+    return SavedLocation.startingLocations
 }
 
 private func saveLocations(_ locations: [SavedLocation]) {
@@ -132,5 +127,6 @@ private func saveLocations(_ locations: [SavedLocation]) {
 }
 
 #Preview {
-    SavedLocationsView()
+    @Previewable @State var previewLocations = SavedLocation.startingLocations
+    SavedLocationsView(locations: $previewLocations)
 }
