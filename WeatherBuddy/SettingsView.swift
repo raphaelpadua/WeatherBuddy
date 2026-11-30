@@ -1,5 +1,23 @@
 import SwiftUI
-import UserNotifications
+
+enum TemperatureUnit: String, CaseIterable, Identifiable {
+    case celsius, fahrenheit
+    var id: String { rawValue }
+    var label: String { self == .celsius ? "°C" : "°F" }
+}
+
+enum WindSpeedUnit: String, CaseIterable, Identifiable {
+    case mph, kmh, ms, kn
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .mph: return "mph"
+        case .kmh: return "km/h"
+        case .ms: return "m/s"
+        case .kn: return "knots"
+        }
+    }
+}
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -31,14 +49,6 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button("Done") { dismiss() }
-            }
-            .onChange(of: weatherAlerts) { _, isOn in
-                guard isOn else { return }
-                Task {
-                    let granted = (try? await UNUserNotificationCenter.current()
-                        .requestAuthorization(options: [.alert, .sound])) ?? false
-                    if !granted { weatherAlerts = false }
-                }
             }
         }
     }

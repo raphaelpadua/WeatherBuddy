@@ -5,11 +5,12 @@ enum OpenMeteo {
 
     /// Current temperature, today's high/low and weather code for one city.
     static func weather(for location: SavedLocation) async throws -> LocationWeather {
+        let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
         let url = URL(string: "https://api.open-meteo.com/v1/forecast"
             + "?latitude=\(location.latitude)&longitude=\(location.longitude)"
             + "&current=temperature_2m,weather_code"
             + "&daily=temperature_2m_max,temperature_2m_min"
-            + "&temperature_unit=fahrenheit"
+            + "&temperature_unit=\(tempUnit)"
             + "&timezone=auto&forecast_days=1")!
         let (data, _) = try await URLSession.shared.data(from: url)
         let response = try JSONDecoder().decode(ForecastResponse.self, from: data)
@@ -23,12 +24,14 @@ enum OpenMeteo {
     }
     
     static func detailedWeather(for location: SavedLocation) async throws -> DetailedWeather {
+        let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
+        let windUnit = UserDefaults.standard.string(forKey: "windSpeedUnit") ?? "mph"
         let url = URL(string: "https://api.open-meteo.com/v1/forecast"
             + "?latitude=\(location.latitude)&longitude=\(location.longitude)"
             + "&daily=temperature_2m_max,temperature_2m_min,uv_index_max,wind_speed_10m_max,precipitation_probability_max"
             + "&hourly=temperature_2m,weather_code"
              + "&current=weather_code,temperature_2m,relative_humidity_2m"
-            + "&timezone=auto&forecast_days=1&temperature_unit=fahrenheit")!
+            + "&timezone=auto&forecast_days=1&temperature_unit=\(tempUnit)&wind_speed_unit=\(windUnit)")!
         let (data, _) = try await URLSession.shared.data(from: url)
         //if let jsonResponse = String(data: data, encoding: .utf8){
         //    print(jsonResponse)

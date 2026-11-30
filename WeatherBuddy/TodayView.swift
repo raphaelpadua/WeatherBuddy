@@ -6,6 +6,14 @@ struct TodayView: View {
     @Binding var starredLocation: SavedLocation
     @State private var detailedWeather: DetailedWeather = DetailedWeather.emptyDetailedWeather()
     @State private var showingSettings = false
+    @StateObject private var finder = LocationFinder()
+    @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
+    @AppStorage("windSpeedUnit") private var windSpeedUnit: WindSpeedUnit = .mph
+    @AppStorage("useCurrentLocation") private var useCurrentLocation = false
+
+    private var activeLocation: SavedLocation {
+        (useCurrentLocation ? finder.location : nil) ?? starredLocation
+    }
     private var selectedCity = "San Francisco"
     private var weatherBuddyImage = "AppIcon"
     
@@ -13,7 +21,7 @@ struct TodayView: View {
         GeometryReader { metrics in
         VStack{
             HStack{
-                Text(starredLocation.name).font(.largeTitle).fontWeight(.bold)
+                Text(activeLocation.name).font(.largeTitle).fontWeight(.bold)
                     .padding()
                 Spacer()
                 Button("Settings", systemImage: "gearshape"){
@@ -33,14 +41,14 @@ struct TodayView: View {
                 .resizable()
                 .frame(width: 200, height: 200)
             HStack{
-                Text(String(detailedWeather.currentTemperature) + "°")
+                Text(String(detailedWeather.currentTemperature) + "째")
                     .foregroundStyle(Color.black)
                     .font(.title)
                     .fontWeight(.semibold)
                 Image(systemName: weatherSymbol(for: Int(detailedWeather.currentCode)))
                     .font(.title2)
             }
-            Text("H: \(Int(detailedWeather.dailyTemperatureMax[0]))°   L:  \(Int(detailedWeather.dailyTemperatureMin[0]))°")
+            Text("H: \(Int(detailedWeather.dailyTemperatureMax[0]))째   L:  \(Int(detailedWeather.dailyTemperatureMin[0]))째")
                 .font(.subheadline)
         
                 VStack {
@@ -61,7 +69,7 @@ struct TodayView: View {
                                         .scaledToFit()
                                         .frame(width: 50, height: 50)
                                         .padding(3)
-                                    Text("\(Int(htemp))°")
+                                    Text("\(Int(htemp))째")
                                         .font(.title2)
                                         .bold()
                                         .padding(5)
@@ -118,7 +126,7 @@ struct TodayView: View {
                             .font(.footnote)
                             .padding(.bottom, 4)
                             .foregroundStyle(Color.secondary)
-                        Text("\(Int(detailedWeather.dailyWindSpeedMax[0]))km/h").font(.title2)
+                        Text("\(Int(detailedWeather.dailyWindSpeedMax[0])) \(windSpeedUnit.label)").font(.title2)
                             .bold()
                     }
                         .padding()
@@ -135,8 +143,20 @@ struct TodayView: View {
             Spacer()
         } // whole screen container
             .background(Color.lightGrayBackground)
-            .task{await loadDetailedWeather()}
+            .task {
+                if useCurrentLocation { finder.start() }
+                await loadDetailedWeather()
+            }
             .refreshable { await loadDetailedWeather()}
+            .onChange(of: temperatureUnit) { Task { await loadDetailedWeather() } }
+            .onChange(of: windSpeedUnit) { Task { await loadDetailedWeather() } }
+            .onChange(of: useCurrentLocation) {
+                if useCurrentLocation { finder.start() } else { Task { await loadDetailedWeather() } }
+            }
+            .onChange(of: finder.location?.latitude) { Task { await loadDetailedWeather() } }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+            }
         }
     }
     private func notShowingSettings() {
@@ -144,7 +164,7 @@ struct TodayView: View {
     }
     func loadDetailedWeather() async {
         do {
-            detailedWeather = try await OpenMeteo.detailedWeather(for: starredLocation)
+            detailedWeather = try await OpenMeteo.detailedWeather(for: activeLocation)
         }
         catch (let error){
             print(error)
