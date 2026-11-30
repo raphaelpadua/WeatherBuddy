@@ -1,6 +1,8 @@
 import CoreLocation
 import Combine
 
+// Finds the phone's location for "Use current location".
+// @Published: when `location` is set, any view watching it redraws.
 final class LocationFinder: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var location: SavedLocation?
     private let manager = CLLocationManager()
@@ -11,6 +13,7 @@ final class LocationFinder: NSObject, ObservableObject, CLLocationManagerDelegat
         manager.delegate = self
     }
 
+    // Ask for permission the first time; once allowed, request a one-time location.
     func start() {
         wanted = true
         switch manager.authorizationStatus {
@@ -24,6 +27,7 @@ final class LocationFinder: NSObject, ObservableObject, CLLocationManagerDelegat
         if wanted { start() }
     }
 
+    // Got coordinates: look up the city name (reverse geocoding), then publish it.
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let loc = locations.first else { return }
         CLGeocoder().reverseGeocodeLocation(loc) { places, _ in

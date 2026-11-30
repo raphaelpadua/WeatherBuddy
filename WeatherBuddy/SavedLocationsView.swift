@@ -1,8 +1,11 @@
 import SwiftUI
 
+// Saved tab: every saved city with its current weather. Swipe to delete, tap to add.
 struct SavedLocationsView: View {
+    // @Binding: this screen edits the list owned by ContentView, so the other tabs see changes.
     @Binding var locations: [SavedLocation]
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
+    // Weather for each city, looked up by the city's id.
     @State private var weather: [UUID: LocationWeather] = [:]
     @State private var showingSettings = false
     @State private var showingAddLocation = false
@@ -37,6 +40,7 @@ struct SavedLocationsView: View {
             .task { await loadWeather() }
             .refreshable { await loadWeather() }
             .onChange(of: temperatureUnit) { Task { await loadWeather() } }
+            // A city was added or deleted: save the list and refresh.
             .onChange(of: locations.count) {
                 saveLocations(locations)
                 Task { await loadWeather() }
@@ -95,7 +99,7 @@ struct LocationRow: View {
         .padding(.vertical, 6)
     }
 
-    /// e.g. "Sunny", or "Clear · 4:45 AM" when the city is in another time zone.
+    // "Cloudy", or "Cloudy · 10:11 PM" when the city is in a different time zone.
     var detailText: String {
         guard let weather else { return "" }
         let label = weatherLabel(for: weather.code)

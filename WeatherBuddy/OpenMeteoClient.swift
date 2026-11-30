@@ -1,9 +1,10 @@
 import Foundation
 
-/// Calls the free Open-Meteo APIs (no API key needed).
+// All network calls live here. Open-Meteo is free and needs no API key.
+// Each screen asks only for the fields it shows.
 enum OpenMeteo {
 
-    /// Current temperature, today's high/low and weather code, for a Saved Locations row.
+    // Saved Locations: one small request per city.
     static func weather(for location: SavedLocation) async throws -> LocationWeather {
         let r: RowResponse = try await forecast(for: location, "&current=temperature_2m,weather_code"
             + "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1")
@@ -14,7 +15,7 @@ enum OpenMeteo {
                                utcOffsetSeconds: r.utc_offset_seconds)
     }
 
-    /// Everything the Today screen shows.
+    // Today: current conditions, 24 hourly values, and today's extras (UV, wind, rain).
     static func todayWeather(for location: SavedLocation) async throws -> TodayWeather {
         let r: TodayResponse = try await forecast(for: location, "&current=temperature_2m,weather_code,relative_humidity_2m"
             + "&hourly=temperature_2m,weather_code"
@@ -35,7 +36,8 @@ enum OpenMeteo {
                             })
     }
 
-    /// The next 7 days, for the Forecast screen.
+    // Forecast: 7 days. The API returns parallel arrays (one per field),
+    // so we zip them by index into one ForecastDay per day.
     static func weekForecast(for location: SavedLocation) async throws -> [ForecastDay] {
         let r: WeekResponse = try await forecast(for: location,
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7")
@@ -48,7 +50,7 @@ enum OpenMeteo {
         }
     }
 
-    /// Finds cities matching a name, for the Add location screen.
+    // Add Location: turns a city name into matches with coordinates (geocoding).
     static func searchCities(_ name: String) async throws -> [SavedLocation] {
         var components = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
         components.queryItems = [URLQueryItem(name: "name", value: name)]
@@ -63,7 +65,8 @@ enum OpenMeteo {
         }
     }
 
-    /// Calls the forecast API for one place, in the units picked in Settings.
+    // Shared by the three forecast calls: builds the URL with the units from Settings,
+    // downloads with async/await, and decodes the JSON into whatever type T the caller wants.
     private static func forecast<T: Decodable>(for location: SavedLocation, _ fields: String) async throws -> T {
         let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
         let windUnit = UserDefaults.standard.string(forKey: "windSpeedUnit") ?? "mph"
@@ -76,8 +79,8 @@ enum OpenMeteo {
     }
 }
 
-// The JSON shapes Open-Meteo sends back. Property names match the JSON keys.
-
+// These mirror the JSON Open-Meteo sends back. The property names match the JSON keys
+// exactly (snake_case), so Swift's Decodable can fill them in with no extra code.
 private struct RowResponse: Decodable {
     struct Current: Decodable {
         var temperature_2m: Double

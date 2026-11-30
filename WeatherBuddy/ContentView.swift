@@ -1,12 +1,15 @@
 import SwiftUI
 
+// The root of the app: three tabs that share the same data.
 struct ContentView: View {
+    // The saved cities live here so Today, Forecast and Saved all see the same list.
     @State private var locations = loadLocations()
     @StateObject private var finder = LocationFinder()
+    // @AppStorage reads and writes UserDefaults, so Settings changes show up everywhere.
     @AppStorage("useCurrentLocation") private var useCurrentLocation = false
 
-    /// What Today and Forecast show: your current location when that setting is on
-    /// (once it's found), otherwise the starred city.
+    // Which city Today and Forecast show: your GPS location if that setting is on,
+    // otherwise the starred city (or the first one if none is starred).
     private var location: SavedLocation {
         if useCurrentLocation, let here = finder.location { return here }
         return locations.first { $0.starred } ?? locations.first ?? SavedLocation.startingLocations[0]
@@ -23,6 +26,7 @@ struct ContentView: View {
             SavedLocationsView(locations: $locations)
                 .tabItem { Label("Saved", systemImage: "star.fill") }
         }
+        // Runs on launch and again whenever the setting is toggled.
         .task(id: useCurrentLocation) {
             if useCurrentLocation { finder.start() }
         }

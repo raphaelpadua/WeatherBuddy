@@ -1,6 +1,7 @@
 import Foundation
 
-/// A city the user has saved.
+// A city the user saved. Codable lets us store the list as JSON;
+// Identifiable lets SwiftUI lists tell the rows apart.
 struct SavedLocation: Codable, Identifiable {
     var id = UUID()
     var name: String
@@ -9,7 +10,7 @@ struct SavedLocation: Codable, Identifiable {
     var longitude: Double
     var starred: Bool
 
-    /// The cities from the Figma design, used on first launch.
+    // Shown on first launch (the cities from our Figma design).
     static let startingLocations = [
         SavedLocation(name: "San Francisco", region: "California, United States", latitude: 37.77, longitude: -122.42, starred: true),
         SavedLocation(name: "Fullerton", region: "California, United States", latitude: 33.87, longitude: -117.93, starred: false),
@@ -20,7 +21,7 @@ struct SavedLocation: Codable, Identifiable {
     ]
 }
 
-/// The saved cities are kept in UserDefaults as JSON.
+// Saved cities persist between launches as JSON in UserDefaults.
 func loadLocations() -> [SavedLocation] {
     if let data = UserDefaults.standard.data(forKey: "savedLocations"),
        let saved = try? JSONDecoder().decode([SavedLocation].self, from: data) {
@@ -35,7 +36,7 @@ func saveLocations(_ locations: [SavedLocation]) {
     }
 }
 
-/// One row on Saved Locations.
+// One model per screen, holding just what that screen displays.
 struct LocationWeather {
     var temperature: Double
     var high: Double
@@ -44,7 +45,7 @@ struct LocationWeather {
     var utcOffsetSeconds: Int
 }
 
-/// The Today screen. Starts at zero until the API answers.
+// Starts at zero so the Today screen can draw right away, then fills in when the API answers.
 struct TodayWeather {
     var temperature = 0.0
     var humidity = 0
@@ -59,22 +60,22 @@ struct TodayWeather {
 
 struct HourWeather: Identifiable {
     var id: String { time }
-    let time: String // "2026-11-29T14:00"
+    let time: String
     let temperature: Double
     let code: Int
 }
 
-/// One day on the Forecast screen.
 struct ForecastDay: Identifiable {
     var id: String { date }
-    let date: String // "2026-11-29"
+    let date: String
     let code: Int
     let rainChance: Int
     let low: Int
     let high: Int
 }
 
-/// Turns an Open-Meteo weather code into a label and an SF Symbol.
+// Open-Meteo describes the weather with a number (WMO weather code).
+// These two functions turn that number into a word and an SF Symbol icon.
 func weatherLabel(for code: Int) -> String {
     switch code {
     case 0: return "Sunny"

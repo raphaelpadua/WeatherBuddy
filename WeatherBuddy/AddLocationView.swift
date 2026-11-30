@@ -1,5 +1,6 @@
 import SwiftUI
 
+// Search sheet for adding a city. Calls `onAdd` with the picked city, then closes.
 struct AddLocationView: View {
     var onAdd: (SavedLocation) -> Void
 
@@ -26,6 +27,7 @@ struct AddLocationView: View {
             .navigationTitle("Add Location")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "City name")
+            // Searches when Return is pressed.
             .onSubmit(of: .search) {
                 Task {
                     results = (try? await OpenMeteo.searchCities(searchText)) ?? []

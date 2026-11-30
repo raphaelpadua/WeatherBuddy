@@ -1,5 +1,7 @@
 import SwiftUI
 
+// The raw values ("celsius", "kmh", ...) are exactly what the Open-Meteo API expects,
+// so a setting can go straight into the request URL.
 enum TemperatureUnit: String, CaseIterable, Identifiable {
     case celsius, fahrenheit
     var id: String { rawValue }
@@ -19,6 +21,8 @@ enum WindSpeedUnit: String, CaseIterable, Identifiable {
     }
 }
 
+// Settings sheet, opened from the gear on every tab. Each choice is saved with @AppStorage,
+// and the screens that read the same key update by themselves.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit

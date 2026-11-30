@@ -1,7 +1,9 @@
 import SwiftUI
 
+// Today tab: current conditions, an hourly strip, and a grid of details.
 struct TodayView: View {
     let location: SavedLocation
+    // @State: when the API result is assigned here, SwiftUI redraws the screen.
     @State private var weather = TodayWeather()
     @State private var showingSettings = false
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
@@ -20,7 +22,6 @@ struct TodayView: View {
                 .font(.title)
                     .foregroundStyle(Color.black)
                     .frame(width: 50, height: 50)
-                    .backgroundStyle(.regularMaterial)
                     .background(Color.white)
                     .clipShape(Circle())
                     .labelStyle(.iconOnly)
@@ -41,6 +42,7 @@ struct TodayView: View {
             Text("H: \(Int(weather.high))째   L:  \(Int(weather.low))째")
                 .font(.subheadline)
 
+                // Hourly forecast: a sideways-scrolling row, one column per hour.
                 VStack {
                     Text("Hourly forecast")
                         .font(.title)
@@ -67,12 +69,13 @@ struct TodayView: View {
                             }
 
                         }
-                    } // scroll view container
-                } // hourly forecast container
+                    }
+                }
                 .frame(width: metrics.size.width * 0.9, height: 200)
                 .background(Color.white)
                 .clipShape(.rect(cornerRadius: 16))
 
+            // Details card: rain, humidity, UV and wind in a 2x2 grid.
             VStack{
                 HStack{
                     VStack{
@@ -124,15 +127,16 @@ struct TodayView: View {
 
 
                 }
-            } // infomation container
+            }
             .frame(width: metrics.size.width * 0.9, height: 150)
             .background(Color.white)
             .clipShape(.rect(cornerRadius: 16))
 
 
             Spacer()
-        } // whole screen container
+        }
             .background(Color.lightGrayBackground)
+            // Load when the screen appears or the city changes, and reload when units change.
             .task(id: location.id) { await loadWeather() }
             .onChange(of: temperatureUnit) { Task { await loadWeather() } }
             .onChange(of: windSpeedUnit) { Task { await loadWeather() } }
@@ -151,18 +155,11 @@ struct TodayView: View {
     }
 }
 
-private func formatTime(date: String) -> Substring{
-    if let index = date.index(date.endIndex, offsetBy: -5, limitedBy: date.startIndex) {
-        if (date[index] == "0"){
-            return date.suffix(4)
-        } else {
-            return date.suffix(5)
-        }
-    } else {
-        return " "
-    }
+// "2026-11-29T09:00" -> "9:00"
+private func formatTime(date: String) -> String {
+    let time = date.suffix(5)
+    return String(time.hasPrefix("0") ? time.dropFirst() : time)
 }
-
 
 #Preview {
     TodayView(location: SavedLocation.startingLocations[0])
