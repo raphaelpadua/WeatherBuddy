@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SavedLocationsView: View {
     @Binding var locations: [SavedLocation]
+    @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
     @State private var weather: [UUID: LocationWeather] = [:]
     @State private var showingSettings = false
     @State private var showingAddLocation = false
@@ -35,6 +36,7 @@ struct SavedLocationsView: View {
             }
             .task { await loadWeather() }
             .refreshable { await loadWeather() }
+            .onChange(of: temperatureUnit) { Task { await loadWeather() } }
             .onChange(of: locations.count) {
                 saveLocations(locations)
                 Task { await loadWeather() }
