@@ -28,7 +28,7 @@ struct TodayView: View {
                     .padding()
             }
             .padding(.bottom, 25)
-            Image(.temp)
+            Image(chooseBuddy(code: weather.code))
                 .resizable()
                 .frame(width: 200, height: 200)
             HStack{
@@ -159,6 +159,17 @@ struct TodayView: View {
 private func formatTime(date: String) -> String {
     let time = date.suffix(5)
     return String(time.hasPrefix("0") ? time.dropFirst() : time)
+}
+
+private func chooseBuddy(code: Int) -> ImageResource {
+    switch code {
+    case 0: return ImageResource.sunnyBuddy
+    case 1, 2, 3, 45, 48: return ImageResource.cloudyBuddy
+    case 51...67, 80...82: return ImageResource.rainyBuddy
+    case 71...77, 85, 86: return ImageResource.snowyBuddy
+    case 95...99: return ImageResource.rainyBuddy
+    default: return ImageResource.hotBuddy
+    }
 }
 
 #Preview {
