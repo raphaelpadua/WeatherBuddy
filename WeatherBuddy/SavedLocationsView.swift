@@ -18,7 +18,7 @@ struct SavedLocationsView: View {
                         locations.remove(atOffsets: offsets)
                     }
                 } header: {
-                    Text("\(locations.count) places")
+                    Text(locations.count == 1 ? "1 place" : "\(locations.count) places")
                         .textCase(nil)
                 }
 
@@ -57,9 +57,7 @@ struct SavedLocationsView: View {
             weather[location.id] = try? await OpenMeteo.weather(for: location)
         }
     }
-
 }
-        
 
 struct LocationRow: View {
     let location: SavedLocation
@@ -108,23 +106,6 @@ struct LocationRow: View {
         formatter.timeStyle = .short
         formatter.timeZone = TimeZone(secondsFromGMT: weather.utcOffsetSeconds)
         return "\(label) · \(formatter.string(from: Date()))"
-    }
-}
-
-private let storageKey = "savedLocations"
-
-private func loadLocations() -> [SavedLocation] {
-    if let data = UserDefaults.standard.data(forKey: storageKey),
-       let saved = try? JSONDecoder().decode([SavedLocation].self, from: data) {
-        return saved
-    }
-    // First launch: the cities from the Figma design.
-    return SavedLocation.startingLocations
-}
-
-private func saveLocations(_ locations: [SavedLocation]) {
-    if let data = try? JSONEncoder().encode(locations) {
-        UserDefaults.standard.set(data, forKey: storageKey)
     }
 }
 

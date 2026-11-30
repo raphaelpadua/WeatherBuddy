@@ -3,66 +3,50 @@ import Foundation
 /// Calls the free Open-Meteo APIs (no API key needed).
 enum OpenMeteo {
 
-    /// Current temperature, today's high/low and weather code for one city.
+    /// Current temperature, today's high/low and weather code, for a Saved Locations row.
     static func weather(for location: SavedLocation) async throws -> LocationWeather {
-        let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
-        let url = URL(string: "https://api.open-meteo.com/v1/forecast"
-            + "?latitude=\(location.latitude)&longitude=\(location.longitude)"
-            + "&current=temperature_2m,weather_code"
-            + "&daily=temperature_2m_max,temperature_2m_min"
-            + "&temperature_unit=\(tempUnit)"
-            + "&timezone=auto&forecast_days=1")!
-        let (data, _) = try await URLSession.shared.data(from: url)
-        let response = try JSONDecoder().decode(ForecastResponse.self, from: data)
-        return LocationWeather(
-            temperature: response.current.temperature_2m,
-            high: response.daily.temperature_2m_max[0],
-            low: response.daily.temperature_2m_min[0],
-            code: response.current.weather_code,
-            utcOffsetSeconds: response.utc_offset_seconds
-        )
+        let r: RowResponse = try await forecast(for: location, "&current=temperature_2m,weather_code"
+            + "&daily=temperature_2m_max,temperature_2m_min&forecast_days=1")
+        return LocationWeather(temperature: r.current.temperature_2m,
+                               high: r.daily.temperature_2m_max[0],
+                               low: r.daily.temperature_2m_min[0],
+                               code: r.current.weather_code,
+                               utcOffsetSeconds: r.utc_offset_seconds)
     }
-    
-    static func detailedWeather(for location: SavedLocation) async throws -> DetailedWeather {
-        let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
-        let windUnit = UserDefaults.standard.string(forKey: "windSpeedUnit") ?? "mph"
-        let url = URL(string: "https://api.open-meteo.com/v1/forecast"
-            + "?latitude=\(location.latitude)&longitude=\(location.longitude)"
-            + "&daily=temperature_2m_max,temperature_2m_min,uv_index_max,wind_speed_10m_max,precipitation_probability_max"
+
+    /// Everything the Today screen shows.
+    static func todayWeather(for location: SavedLocation) async throws -> TodayWeather {
+        let r: TodayResponse = try await forecast(for: location, "&current=temperature_2m,weather_code,relative_humidity_2m"
             + "&hourly=temperature_2m,weather_code"
-             + "&current=weather_code,temperature_2m,relative_humidity_2m"
-            + "&timezone=auto&forecast_days=1&temperature_unit=\(tempUnit)&wind_speed_unit=\(windUnit)")!
-        let (data, _) = try await URLSession.shared.data(from: url)
-        //if let jsonResponse = String(data: data, encoding: .utf8){
-        //    print(jsonResponse)
-        //}
-        let response = try JSONDecoder().decode(DetailedWeatherData.self, from: data)
-        return DetailedWeather(
-             currentTime: response.current.time,
-             currentTemperature: response.current.temperature_2m,
-             currentRelativeHumidity: response.current.relative_humidity_2m,
-             currentCode: response.current.weather_code,
-             hourlyTime: response.hourly.time,
-             hourlyTemperature: response.hourly.temperature_2m,
-             hourlyWeatherCode: response.hourly.weather_code,
-             hourlyInfo: combineTimeTempAndWeatherCode(time: response.hourly.time, temp: response.hourly.temperature_2m, code: response.hourly.weather_code),
-             dailyTime: response.daily.time,
-             dailyTemperatureMax: response.daily.temperature_2m_max,
-             dailyTemperatureMin: response.daily.temperature_2m_min,
-             dailyUVIndexMax: response.daily.uv_index_max,
-             dailyWindSpeedMax: response.daily.wind_speed_10m_max,
-             dailyPrecipitationProbabilityMax: response.daily.precipitation_probability_max
-         )
+            + "&daily=temperature_2m_max,temperature_2m_min,uv_index_max,wind_speed_10m_max,precipitation_probability_max"
+            + "&forecast_days=1")
+        return TodayWeather(temperature: r.current.temperature_2m,
+                            humidity: r.current.relative_humidity_2m,
+                            code: r.current.weather_code,
+                            high: r.daily.temperature_2m_max[0],
+                            low: r.daily.temperature_2m_min[0],
+                            rainChance: r.daily.precipitation_probability_max[0] ?? 0,
+                            uvIndex: r.daily.uv_index_max[0],
+                            windMax: r.daily.wind_speed_10m_max[0],
+                            hours: r.hourly.time.indices.map { i in
+                                HourWeather(time: r.hourly.time[i],
+                                            temperature: r.hourly.temperature_2m[i],
+                                            code: r.hourly.weather_code[i])
+                            })
     }
-    
-    static func combineTimeTempAndWeatherCode(time: [String], temp: [Float], code: [Float]) -> [(String, Float, Float)]{
-        var returnArray: [(String, Float, Float)] = []
-        for i in 0..<time.count{
-            returnArray.append((time[i], temp[i], code[i]))
+
+    /// The next 7 days, for the Forecast screen.
+    static func weekForecast(for location: SavedLocation) async throws -> [ForecastDay] {
+        let r: WeekResponse = try await forecast(for: location,
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7")
+        return r.daily.time.indices.map { i in
+            ForecastDay(date: r.daily.time[i],
+                        code: r.daily.weather_code[i],
+                        rainChance: r.daily.precipitation_probability_max[i] ?? 0,
+                        low: Int(r.daily.temperature_2m_min[i].rounded()),
+                        high: Int(r.daily.temperature_2m_max[i].rounded()))
         }
-        return returnArray
     }
-    
 
     /// Finds cities matching a name, for the Add location screen.
     static func searchCities(_ name: String) async throws -> [SavedLocation] {
@@ -78,11 +62,23 @@ enum OpenMeteo {
                           starred: false)
         }
     }
+
+    /// Calls the forecast API for one place, in the units picked in Settings.
+    private static func forecast<T: Decodable>(for location: SavedLocation, _ fields: String) async throws -> T {
+        let tempUnit = UserDefaults.standard.string(forKey: "temperatureUnit") ?? "fahrenheit"
+        let windUnit = UserDefaults.standard.string(forKey: "windSpeedUnit") ?? "mph"
+        let url = URL(string: "https://api.open-meteo.com/v1/forecast"
+            + "?latitude=\(location.latitude)&longitude=\(location.longitude)"
+            + "&temperature_unit=\(tempUnit)&wind_speed_unit=\(windUnit)&timezone=auto"
+            + fields)!
+        let (data, _) = try await URLSession.shared.data(from: url)
+        return try JSONDecoder().decode(T.self, from: data)
+    }
 }
 
 // The JSON shapes Open-Meteo sends back. Property names match the JSON keys.
 
-private struct ForecastResponse: Decodable {
+private struct RowResponse: Decodable {
     struct Current: Decodable {
         var temperature_2m: Double
         var weather_code: Int
@@ -96,6 +92,40 @@ private struct ForecastResponse: Decodable {
     var daily: Daily
 }
 
+private struct TodayResponse: Decodable {
+    struct Current: Decodable {
+        var temperature_2m: Double
+        var weather_code: Int
+        var relative_humidity_2m: Int
+    }
+    struct Hourly: Decodable {
+        var time: [String]
+        var temperature_2m: [Double]
+        var weather_code: [Int]
+    }
+    struct Daily: Decodable {
+        var temperature_2m_max: [Double]
+        var temperature_2m_min: [Double]
+        var uv_index_max: [Double]
+        var wind_speed_10m_max: [Double]
+        var precipitation_probability_max: [Int?]
+    }
+    var current: Current
+    var hourly: Hourly
+    var daily: Daily
+}
+
+private struct WeekResponse: Decodable {
+    struct Daily: Decodable {
+        var time: [String]
+        var weather_code: [Int]
+        var temperature_2m_max: [Double]
+        var temperature_2m_min: [Double]
+        var precipitation_probability_max: [Int?]
+    }
+    var daily: Daily
+}
+
 private struct SearchResponse: Decodable {
     struct City: Decodable {
         var name: String
@@ -105,33 +135,4 @@ private struct SearchResponse: Decodable {
         var admin1: String?
     }
     var results: [City]?
-}
-
-struct DetailedWeatherData: Decodable {
-    
-    struct Current: Decodable {
-        let time: String
-        let temperature_2m: Float
-        let weather_code: Float
-        let relative_humidity_2m: Float
-    }
-     
-    struct Hourly: Decodable {
-        let time: [String]
-        let temperature_2m: [Float]
-        let weather_code: [Float]
-    }
-    struct Daily: Decodable {
-        let time: [String]
-        let temperature_2m_max: [Float]
-        let temperature_2m_min: [Float]
-        let uv_index_max: [Float]
-        let wind_speed_10m_max: [Float]
-        let precipitation_probability_max: [Float]
-    }
-    let current: Current
-    let hourly: Hourly
-    let daily: Daily
-
-    
 }

@@ -1,71 +1,115 @@
 import SwiftUI
 
 struct ForecastView: View {
-    private let days = [
-        Day(label: "Today", symbol: "sun.max", rainChance: 10, low: 57, high: 68),
-        Day(label: "Wed", symbol: "sun.max", rainChance: 5, low: 57, high: 70),
-        Day(label: "Thu", symbol: "cloud", rainChance: 20, low: 59, high: 66),
-        Day(label: "Fri", symbol: "cloud.rain", rainChance: 80, low: 55, high: 63),
-        Day(label: "Sat", symbol: "cloud.rain", rainChance: 65, low: 54, high: 61),
-        Day(label: "Sun", symbol: "cloud", rainChance: 25, low: 55, high: 64),
-        Day(label: "Mon", symbol: "sun.max", rainChance: 10, low: 57, high: 68)
-    ]
+    let location: SavedLocation
+    @State private var days: [ForecastDay] = []
+    @State private var showingSettings = false
+    @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
 
     private var weeklyRange: ClosedRange<Int> {
         (days.map(\.low).min() ?? 0)...(days.map(\.high).max() ?? 1)
     }
 
+    /// The first day from tomorrow on with a good chance of rain.
+    private var rainyDay: ForecastDay? {
+        days.dropFirst().first { $0.rainChance >= 50 }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Forecast")
-                        .font(.largeTitle.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    Text("San Francisco · Next 7 days")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Forecast")
+                            .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text("\(location.name) · Next 7 days")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Settings", systemImage: "gearshape") {
+                        showingSettings = true
+                    }
+                    .labelStyle(.iconOnly)
+                    .font(.title)
+                    .foregroundStyle(.black)
+                    .frame(width: 50, height: 50)
+                    .background(.white, in: Circle())
                 }
                 .padding(.bottom, 8)
 
-                VStack(spacing: 0) {
-                    ForEach(days) { day in
-                        if day.id != days.first?.id {
-                            Divider()
+                if days.isEmpty {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(days) { day in
+                            if day.id != days.first?.id {
+                                Divider()
+                            }
+                            forecastRow(day)
                         }
-                        forecastRow(day)
                     }
+                    .padding(.horizontal, 16)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 20))
                 }
-                .padding(.horizontal, 16)
-                .background(.background, in: RoundedRectangle(cornerRadius: 20))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Rain arrives Friday")
-                        .font(.headline)
-                    Text("Enjoy the sunshine before the weekend.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                if let rainyDay {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Rain arrives \(dayLabel(rainyDay))")
+                            .font(.headline)
+                        Text("\(rainyDay.rainChance)% chance of rain.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 20))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .background(.background, in: RoundedRectangle(cornerRadius: 20))
             }
             .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .background(Color.secondary.opacity(0.09), ignoresSafeAreaEdges: .all)
+        .task(id: location.id) { await loadForecast() }
+        .refreshable { await loadForecast() }
+        .onChange(of: temperatureUnit) { Task { await loadForecast() } }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView()
+        }
     }
 
-    private func forecastRow(_ day: Day) -> some View {
-        HStack(spacing: 10) {
-            Text(day.label)
+    func loadForecast() async {
+        do {
+            days = try await OpenMeteo.weekForecast(for: location)
+        } catch {
+            print(error)
+        }
+    }
+
+    /// "Today", then "Mon", "Tue", ...
+    private func dayLabel(_ day: ForecastDay) -> String {
+        if day.id == days.first?.id { return "Today" }
+        let parser = DateFormatter()
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: day.date) else { return day.date }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEE"
+        return formatter.string(from: date)
+    }
+
+    private func forecastRow(_ day: ForecastDay) -> some View {
+        let symbol = weatherSymbol(for: day.code)
+        return HStack(spacing: 10) {
+            Text(dayLabel(day))
                 .fontWeight(.semibold)
                 .frame(minWidth: 48, alignment: .leading)
 
             VStack(spacing: 3) {
-                Image(systemName: day.symbol)
-                    .foregroundStyle(day.symbol == "sun.max" ? Color.orange : Color.secondary)
+                Image(systemName: symbol)
+                    .foregroundStyle(symbol == "sun.max" ? Color.orange : Color.secondary)
                     .accessibilityHidden(true)
                 Text("\(day.rainChance)%")
                     .font(.caption2)
@@ -74,23 +118,23 @@ struct ForecastView: View {
             }
             .frame(minWidth: 34)
 
-            Text("\(day.low)°F")
+            Text("\(day.low)\(temperatureUnit.label)")
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("Low \(day.low) degrees Fahrenheit")
+                .accessibilityLabel("Low \(day.low) degrees")
 
             temperatureBar(for: day)
                 .accessibilityHidden(true)
 
-            Text("\(day.high)°F")
+            Text("\(day.high)\(temperatureUnit.label)")
                 .fontWeight(.semibold)
-                .accessibilityLabel("High \(day.high) degrees Fahrenheit")
+                .accessibilityLabel("High \(day.high) degrees")
         }
         .font(.subheadline.monospacedDigit())
         .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
     }
 
-    private func temperatureBar(for day: Day) -> some View {
+    private func temperatureBar(for day: ForecastDay) -> some View {
         let range = weeklyRange
         let span = CGFloat(max(1, range.upperBound - range.lowerBound))
         let start = CGFloat(day.low - range.lowerBound) / span
@@ -108,20 +152,8 @@ struct ForecastView: View {
         }
         .frame(height: 5)
     }
-
-    private struct Day: Identifiable {
-        var id: String { label }
-
-        let label: String
-        let symbol: String
-        let rainChance: Int
-        let low: Int
-        let high: Int
-    }
 }
 
-private struct ForecastView_Previews: PreviewProvider {
-    static var previews: some View {
-        ForecastView()
-    }
+#Preview {
+    ForecastView(location: SavedLocation.startingLocations[0])
 }
