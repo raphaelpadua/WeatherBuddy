@@ -14,6 +14,9 @@ struct ContentView: View {
         //SavedLocationsView()
           //  .tabItem { Label("Saved", systemImage: "star.fill") }
         
+         ForecastView()
+             .tabItem { Label("Forecast", systemImage: "calendar") }
+
          SavedLocationsView(locations: $locations)
              .tabItem { Label("Saved", systemImage: "star.fill") }
          
