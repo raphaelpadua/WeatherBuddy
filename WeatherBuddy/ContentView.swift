@@ -17,10 +17,10 @@ struct ContentView: View {
     
     var body: some View {
         TabView {
-            TodayView(location: location)
+            TodayView(location: location, refreshLocation: refreshLocation)
                 .tabItem { Label("Today", systemImage: "sun.max.fill") }
-            
-            ForecastView(location: location)
+
+            ForecastView(location: location, refreshLocation: refreshLocation)
                 .tabItem { Label("Forecast", systemImage: "calendar") }
                     
             SavedLocationsView(locations: $locations)
@@ -31,6 +31,11 @@ struct ContentView: View {
         .task(id: useCurrentLocation) {
             if useCurrentLocation { finder.start() }
         }
+    }
+
+    // Pull-to-refresh on Today and Forecast calls this to look up the location again.
+    private func refreshLocation() {
+        if useCurrentLocation { finder.start() }
     }
 }
 

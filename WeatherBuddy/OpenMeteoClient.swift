@@ -15,12 +15,12 @@ enum OpenMeteo {
                                utcOffsetSeconds: r.utc_offset_seconds)
     }
 
-    // Today: current conditions, 24 hourly values, and today's extras (UV, wind, rain).
+    // Today: current conditions, the next 24 hours, and today's extras (UV, wind, rain).
     static func todayWeather(for location: SavedLocation) async throws -> TodayWeather {
         let r: TodayResponse = try await forecast(for: location, "&current=temperature_2m,weather_code,relative_humidity_2m"
             + "&hourly=temperature_2m,weather_code"
             + "&daily=temperature_2m_max,temperature_2m_min,uv_index_max,wind_speed_10m_max,precipitation_probability_max"
-            + "&forecast_days=1")
+            + "&forecast_days=1&forecast_hours=24") // hourly starts at the current hour
         return TodayWeather(temperature: r.current.temperature_2m,
                             humidity: r.current.relative_humidity_2m,
                             code: r.current.weather_code,

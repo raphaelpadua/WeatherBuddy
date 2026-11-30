@@ -6,6 +6,8 @@ struct ForecastView: View {
     @State private var days: [ForecastDay] = []
     @State private var showingSettings = false
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
+    // Supplied by ContentView: looks up the current location again (if that setting is on).
+    var refreshLocation: () -> Void = {}
 
     // The first day after today with at least a 50% chance of rain, for the summary card.
     private var rainyDay: ForecastDay? {
@@ -71,7 +73,10 @@ struct ForecastView: View {
         .background(Color.secondary.opacity(0.09))
         // Load on appear and whenever the city changes; pull down to refresh.
         .task(id: location.id) { await loadForecast() }
-        .refreshable { await loadForecast() }
+        .refreshable {
+            refreshLocation()
+            await loadForecast()
+        }
         .onChange(of: temperatureUnit) { Task { await loadForecast() } }
         .sheet(isPresented: $showingSettings) {
             SettingsView()

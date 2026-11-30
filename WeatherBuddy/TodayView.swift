@@ -8,9 +8,12 @@ struct TodayView: View {
     @State private var showingSettings = false
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
     @AppStorage("windSpeedUnit") private var windSpeedUnit: WindSpeedUnit = .mph
+    // Supplied by ContentView: looks up the current location again (if that setting is on).
+    var refreshLocation: () -> Void = {}
 
     var body: some View {
         GeometryReader { metrics in
+        ScrollView {
         VStack{
             HStack{
                 Text(location.name).font(.largeTitle).fontWeight(.bold)
@@ -32,14 +35,14 @@ struct TodayView: View {
                 .resizable()
                 .frame(width: 200, height: 200)
             HStack{
-                Text(String(weather.temperature) + "°")
+                Text("\(Int(weather.temperature.rounded()))°")
                     .foregroundStyle(Color.black)
                     .font(.title)
                     .fontWeight(.semibold)
                 Image(systemName: weatherSymbol(for: weather.code))
                     .font(.title2)
             }
-            Text("H: \(Int(weather.high))°   L:  \(Int(weather.low))°")
+            Text("H: \(Int(weather.high.rounded()))°   L:  \(Int(weather.low.rounded()))°")
                 .font(.subheadline)
 
                 // Hourly forecast: a sideways-scrolling row, one column per hour.
@@ -61,7 +64,7 @@ struct TodayView: View {
                                         .scaledToFit()
                                         .frame(width: 50, height: 50)
                                         .padding(3)
-                                    Text("\(Int(hour.temperature))°")
+                                    Text("\(Int(hour.temperature.rounded()))°")
                                         .font(.title2)
                                         .bold()
                                         .padding(5)
@@ -108,7 +111,7 @@ struct TodayView: View {
                             .font(.footnote)
                             .padding(.bottom, 4)
                             .foregroundStyle(Color.secondary)
-                        Text("\(Int(weather.uvIndex))%")
+                        Text("\(Int(weather.uvIndex.rounded()))")
                                 .font(.title2)
                                 .bold()
                     }
@@ -119,7 +122,7 @@ struct TodayView: View {
                             .font(.footnote)
                             .padding(.bottom, 4)
                             .foregroundStyle(Color.secondary)
-                        Text("\(Int(weather.windMax)) \(windSpeedUnit.label)").font(.title2)
+                        Text("\(Int(weather.windMax.rounded())) \(windSpeedUnit.label)").font(.title2)
                             .bold()
                     }
                         .padding()
@@ -135,9 +138,15 @@ struct TodayView: View {
 
             Spacer()
         }
+        }
             .background(Color.lightGrayBackground)
             // Load when the screen appears or the city changes, and reload when units change.
             .task(id: location.id) { await loadWeather() }
+            // Pull down: find the location again and reload the weather.
+            .refreshable {
+                refreshLocation()
+                await loadWeather()
+            }
             .onChange(of: temperatureUnit) { Task { await loadWeather() } }
             .onChange(of: windSpeedUnit) { Task { await loadWeather() } }
             .sheet(isPresented: $showingSettings) {
