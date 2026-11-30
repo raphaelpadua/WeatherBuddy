@@ -32,14 +32,14 @@ struct TodayView: View {
                 .resizable()
                 .frame(width: 200, height: 200)
             HStack{
-                Text(String(weather.temperature) + "째")
+                Text(String(weather.temperature) + "°")
                     .foregroundStyle(Color.black)
                     .font(.title)
                     .fontWeight(.semibold)
                 Image(systemName: weatherSymbol(for: weather.code))
                     .font(.title2)
             }
-            Text("H: \(Int(weather.high))째   L:  \(Int(weather.low))째")
+            Text("H: \(Int(weather.high))°   L:  \(Int(weather.low))°")
                 .font(.subheadline)
 
                 // Hourly forecast: a sideways-scrolling row, one column per hour.
@@ -61,7 +61,7 @@ struct TodayView: View {
                                         .scaledToFit()
                                         .frame(width: 50, height: 50)
                                         .padding(3)
-                                    Text("\(Int(hour.temperature))째")
+                                    Text("\(Int(hour.temperature))°")
                                         .font(.title2)
                                         .bold()
                                         .padding(5)

@@ -16,6 +16,13 @@ struct SavedLocationsView: View {
                 Section {
                     ForEach(locations) { location in
                         LocationRow(location: location, weather: weather[location.id])
+                            .swipeActions(edge: .leading){
+                                Button("Star", systemImage: "star.fill"){
+                                    starLocation(locToStar: location)
+                                    saveLocations(locations)
+                                }.tint(Color.star)
+                        }
+                            
                     }
                     .onDelete { offsets in
                         locations.remove(atOffsets: offsets)
@@ -61,6 +68,22 @@ struct SavedLocationsView: View {
             weather[location.id] = try? await OpenMeteo.weather(for: location)
         }
     }
+    private func starLocation(locToStar: SavedLocation){
+        var locationIndex: Int = -1
+        for i in 0..<locations.count {
+            if (locations[i].id == locToStar.id){
+                locationIndex = i
+            }
+        }
+        if(locationIndex >= 0) {
+            for i in 0..<locations.count{
+                locations[i].starred = false
+            }
+            locations[locationIndex].starred = true
+        } else {
+            print("star location not found.")
+        }
+    }
 }
 
 struct LocationRow: View {
@@ -76,7 +99,7 @@ struct LocationRow: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-
+            Image(systemName:location.starred ? "star.fill" : "star").foregroundStyle(Color.yellow)
             Spacer()
 
             if let weather {
@@ -111,6 +134,7 @@ struct LocationRow: View {
         formatter.timeZone = TimeZone(secondsFromGMT: weather.utcOffsetSeconds)
         return "\(label) · \(formatter.string(from: Date()))"
     }
+    
 }
 
 #Preview {
