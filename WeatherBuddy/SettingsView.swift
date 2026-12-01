@@ -28,7 +28,6 @@ struct SettingsView: View {
     @AppStorage("temperatureUnit") private var temperatureUnit: TemperatureUnit = .fahrenheit
     @AppStorage("windSpeedUnit") private var windSpeedUnit: WindSpeedUnit = .mph
     @AppStorage("useCurrentLocation") private var useCurrentLocation = false
-    @AppStorage("weatherAlerts") private var weatherAlerts = false
 
     var body: some View {
         NavigationStack {
@@ -45,9 +44,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Toggle("Use current location", isOn: $useCurrentLocation)
-                    Toggle("Weather alerts", isOn: $weatherAlerts)
-                }
+                    Toggle("Use current location", isOn: $useCurrentLocation)                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
